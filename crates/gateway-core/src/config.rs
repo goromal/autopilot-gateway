@@ -11,7 +11,9 @@ pub enum RouteSource {
     ContingencyManagerOnly,
 }
 
-/// When the autopilot's DataFlash log is streamed.
+/// When the autopilot's DataFlash log is streamed. ArduPilot's MAVLink log
+/// backend fails the arming check while it is not streaming, so `always` is
+/// the default; `while_armed` needs that arming check disabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LogMode {
@@ -108,7 +110,7 @@ impl Default for GatewayConfig {
             default_priority: 2,
             route_source: RouteSource::ContingencyManagerOnly,
             engage_aux_function: 109,
-            log_mode: LogMode::WhileArmed,
+            log_mode: LogMode::Always,
             status_period_ms: 500,
             stream_rates: vec![
                 (crate::mav::MSG_LOCAL_POSITION_NED, 50.0),

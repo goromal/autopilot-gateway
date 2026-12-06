@@ -229,7 +229,7 @@ impl GatewayStore {
             last_error: if self.last_route_error.is_empty() { u.last_error.clone() } else { self.last_route_error.clone() },
             heartbeat_sending: sending,
             heartbeat_reason: reason.to_string(),
-            autopilot_in_contingency: self.link_up() && self.vehicle.custom_mode == MODE_AUTO,
+            autopilot_in_contingency: self.link_up() && flies_mission(self.vehicle.custom_mode),
         }
     }
 

@@ -405,6 +405,9 @@ impl GatewayMachine {
                 s.vehicle.landed_state = *landed_state;
                 s.vehicle_changed = true;
             }
+            // Acks of the gateway's own stream-rate requests (sent on connect,
+            // outside any client command) need no decision.
+            Inbound::CommandAck { command, .. } if *command == CMD_SET_MESSAGE_INTERVAL => {}
             Inbound::CommandAck { command, result } => {
                 if self.controlled() {
                     self.dispatch(Ev::Ack { command: *command, result: *result });
@@ -535,7 +538,7 @@ impl GatewayMachine {
         {
             let Ctx { store, out } = &mut self.ctx;
             let link_up = store.link_up();
-            let in_auto = link_up && store.vehicle.custom_mode == MODE_AUTO;
+            let in_auto = link_up && flies_mission(store.vehicle.custom_mode);
             let before = store.uploader.state.clone();
             let origin = store.origin;
             store.uploader.tick(&store.cfg, now, link_up, in_auto, origin, out);

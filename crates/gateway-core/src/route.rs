@@ -123,10 +123,13 @@ pub fn encode_slot(
     for p in flying {
         let (lat, lon, alt) = origin.to_global(p.x, p.y, p.z);
         let seq = start + items.len() as u16;
-        items.push(item(seq, FRAME_GLOBAL, CMD_NAV_WAYPOINT, [0.0, 1.0, 0.0, 0.0], lat, lon, alt as f32));
+        // Copter stores none of a waypoint's parameters but the delay (p1), so
+        // anything else would read back as zero and fail verification.
+        items.push(item(seq, FRAME_GLOBAL, CMD_NAV_WAYPOINT, [0.0; 4], lat, lon, alt as f32));
     }
     let (lat, lon, _) = origin.to_global(last.x, last.y, 0.0);
-    let land = |seq| item(seq, FRAME_GLOBAL, CMD_NAV_LAND, [0.0; 4], lat, lon, origin.alt_amsl_m as f32);
+    // ArduPilot reads NAV_LAND's p4 back as a yaw direction, ±1.
+    let land = |seq| item(seq, FRAME_GLOBAL, CMD_NAV_LAND, [0.0, 0.0, 0.0, 1.0], lat, lon, origin.alt_amsl_m as f32);
     while items.len() < usize::from(layout.slot_items) {
         let seq = start + items.len() as u16;
         items.push(land(seq));

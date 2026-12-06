@@ -1,6 +1,6 @@
 //! Acceptance scenarios from SPEC.md, run through the pure seam.
 
-use gateway_core::config::{GatewayConfig, RouteSource};
+use gateway_core::config::{GatewayConfig, LogMode, RouteSource};
 use gateway_core::mav::*;
 use gateway_core::types::{CommandKind, CommandResult, Flat, Inbound, MissionItem, Outbound, Vec3};
 use gateway_core::GatewayMachine;
@@ -15,7 +15,10 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let cfg = GatewayConfig { route_source: RouteSource::Any, ..GatewayConfig::default() };
+        Self::with(GatewayConfig { route_source: RouteSource::Any, ..GatewayConfig::default() })
+    }
+
+    fn with(cfg: GatewayConfig) -> Self {
         Self { m: GatewayMachine::new(cfg), now_ms: 1000 }
     }
 
@@ -336,14 +339,42 @@ fn heartbeat_on_the_ground_without_route() {
     assert_eq!(heartbeats(&out), 1);
 }
 
-/// LG: the DataFlash stream starts on arming and stops on disarming.
+/// LG, default `always`: the DataFlash stream starts on connect, before
+/// arming (ArduPilot's MAVLink log backend fails the arming check otherwise).
+#[test]
+fn logging_starts_on_connect() {
+    let mut r = Rig::new();
+    let out = r.at(0, telemetry(false, true, MODE_GUIDED));
+    assert!(out.iter().any(|o| matches!(o, Outbound::LogControl { start: true })));
+}
+
+/// LG, `while_armed`: the stream starts on arming and stops on disarming.
 #[test]
 fn logging_follows_arming() {
-    let mut r = Rig::new();
+    let mut r = Rig::with(GatewayConfig { log_mode: LogMode::WhileArmed, ..GatewayConfig::default() });
     let out = r.at(0, telemetry(false, true, MODE_GUIDED));
     assert!(!out.iter().any(|o| matches!(o, Outbound::LogControl { .. })));
     let out = r.after(5, telemetry(true, true, MODE_GUIDED));
     assert!(out.iter().any(|o| matches!(o, Outbound::LogControl { start: true })));
     let out = r.after(5, telemetry(false, true, MODE_GUIDED));
     assert!(out.iter().any(|o| matches!(o, Outbound::LogControl { start: false })));
+}
+
+/// AUTO_RTL (the landing sequence after the failsafe's `DO_LAND_START`
+/// jump) counts as flying the route, like AUTO.
+#[test]
+fn landing_sequence_is_reported_as_contingency() {
+    let mut r = Rig::new();
+    for (mode, expected) in [(MODE_GUIDED, false), (MODE_AUTO, true), (MODE_AUTO_RTL, true)] {
+        let out = r.after(600, telemetry(true, false, mode));
+        let status = out
+            .iter()
+            .rev()
+            .find_map(|o| match o {
+                Outbound::ContingencyStatus(s) => Some(s.autopilot_in_contingency),
+                _ => None,
+            })
+            .expect("contingency status at 2 Hz");
+        assert_eq!(status, expected, "mode {mode}");
+    }
 }

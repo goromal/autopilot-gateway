@@ -1,3 +1,4 @@
 target/
 *.copper
 result
+__pycache__/

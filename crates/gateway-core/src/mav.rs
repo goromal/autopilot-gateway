@@ -45,6 +45,9 @@ pub enum CopterMode {
     Loiter = 5,
     Rtl = 6,
     Land = 9,
+    /// AUTO flying the landing sequence after a `DO_LAND_START` jump (the
+    /// GCS failsafe and `EXECUTE_CONTINGENCY`).
+    AutoRtl = 27,
 }
 
 impl CopterMode {
@@ -63,4 +66,11 @@ impl CopterMode {
 }
 
 pub const MODE_AUTO: u32 = CopterMode::Auto as u32;
+pub const MODE_AUTO_RTL: u32 = CopterMode::AutoRtl as u32;
+
+/// The autopilot is executing the mission: AUTO, or AUTO_RTL flying the
+/// landing sequence.
+pub fn flies_mission(custom_mode: u32) -> bool {
+    custom_mode == MODE_AUTO || custom_mode == MODE_AUTO_RTL
+}
 pub const MODE_GUIDED: u32 = CopterMode::Guided as u32;
