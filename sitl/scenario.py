@@ -4,6 +4,9 @@ DataFlash log the gateway streamed.
 Phases (each prints PASS/FAIL lines; the exit status is the overall result):
   flight       lease, route upload, GUIDED, arm, takeoff, engage, 15 s of
                flat setpoints on a circle, disarm-in-flight refused, land.
+  sessions     two short flights in one run: the DataFlash stream must
+               restart after the first disarm, giving one complete file per
+               arming session.
   contingency  as flight up to the setpoints, then the client stops
                publishing routes: the gateway must withhold its heartbeat
                after route_stale and the autopilot must fly the route (AUTO)
@@ -202,6 +205,19 @@ def flight(node):
     node.lease = 0
 
 
+def sessions(node):
+    for n in (1, 2):
+        if not take_off(node):
+            return
+        fly_circle(node, seconds=6.0)
+        land(node)
+        r = node.call(node.release_cli, ReleaseControl.Request(lease_id=node.lease))
+        node.lease = 0
+        # The stream restarts log_rotate_delay (20 s, past the autopilot's
+        # 15 s post-disarm logging) after the disarm.
+        time.sleep(25.0)
+
+
 def contingency(node):
     if not take_off(node):
         return
@@ -218,28 +234,43 @@ def contingency(node):
           f"final position {node.state.position_ned.x:.1f}, {node.state.position_ned.y:.1f}")
 
 
-def dataflash_coverage(log_dir):
+def dataflash_coverage(log_dir, expect_files):
     from pymavlink import DFReader
 
     files = sorted(glob.glob(os.path.join(log_dir, "*.bin")), key=os.path.getmtime)
     if not check("dataflash file written", bool(files), log_dir):
         return
-    path = files[-1]
-    counts = {}
-    log = DFReader.DFReader_binary(path)
-    while True:
-        m = log.recv_match(type=["FSP", "ICS", "MISW", "MAVC"])
-        if m is None:
-            break
-        counts[m.get_type()] = counts.get(m.get_type(), 0) + 1
-    print(f"  {os.path.basename(path)}: {os.path.getsize(path)} bytes, {counts}")
+    totals = {}
+    flights = 0
+    for path in files:
+        counts = {}
+        log = DFReader.DFReader_binary(path)
+        while True:
+            m = log.recv_match(type=["FSP", "ICS", "MISW", "MAVC", "ATT"])
+            if m is None:
+                break
+            counts[m.get_type()] = counts.get(m.get_type(), 0) + 1
+        print(f"  {os.path.basename(path)}: {os.path.getsize(path)} bytes, {counts}")
+        flights += counts.get("ATT", 0) > 0
+        for k, v in counts.items():
+            totals[k] = totals.get(k, 0) + v
+    # Every arming session is a complete, self-describing file of its own; a
+    # trailing file holds only the header of the next session.
+    check("one complete file per arming session", flights == expect_files, f"{flights} of {len(files)} files have attitude data")
+    for path in files[:expect_files]:
+        log = DFReader.DFReader_binary(path)
+        arms = disarms = 0
+        while (m := log.recv_match(type="EV")) is not None:
+            arms += m.Id == 10
+            disarms += m.Id == 11
+        check(f"{os.path.basename(path)} holds one arm and its disarm", (arms, disarms) == (1, 1), f"arm={arms} disarm={disarms}")
     for kind in ("FSP", "ICS", "MISW", "MAVC"):
-        check(f"dataflash has {kind}", counts.get(kind, 0) > 0)
+        check(f"dataflash has {kind}", totals.get(kind, 0) > 0)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("phase", choices=["flight", "contingency"])
+    ap.add_argument("phase", choices=["flight", "sessions", "contingency"])
     ap.add_argument("--log-dir", required=True)
     args = ap.parse_args()
 
@@ -251,12 +282,12 @@ def main():
     threading.Thread(target=route_loop, args=(node, stop), daemon=True).start()
     threading.Thread(target=keepalive_loop, args=(node, stop), daemon=True).start()
     try:
-        flight(node) if args.phase == "flight" else contingency(node)
+        {"flight": flight, "sessions": sessions, "contingency": contingency}[args.phase](node)
         if node.gw is not None:
             print(f"  gateway status: state={node.gw.state} drops={dict(zip(node.gw.drop_reasons, node.gw.drop_counts))} "
                   f"log_blocks={node.gw.log_blocks_written} gaps={node.gw.log_gaps}")
         time.sleep(2)
-        dataflash_coverage(args.log_dir)
+        dataflash_coverage(args.log_dir, 2 if args.phase == "sessions" else 1)
     finally:
         stop.set()
         rclpy.try_shutdown()

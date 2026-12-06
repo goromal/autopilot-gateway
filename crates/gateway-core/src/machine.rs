@@ -14,7 +14,7 @@ use msrs_transport::Cycle;
 use statig::blocking::InitializedStateMachine;
 use statig::prelude::*;
 
-use crate::config::GatewayConfig;
+use crate::config::{GatewayConfig, LogMode};
 use crate::geo::Origin;
 use crate::guards;
 use crate::mav::*;
@@ -547,12 +547,7 @@ impl GatewayMachine {
             }
         }
         // LG: logging edges.
-        let want = self.ctx.store.want_log();
-        if want != self.ctx.store.log_active {
-            self.ctx.store.log_active = want;
-            self.ctx.out.push(Outbound::LogControl { start: want });
-            self.ctx.store.status_dirty = true;
-        }
+        self.logging(now);
         // HB: the mission-computer heartbeat.
         let (allowed, _) = self.ctx.store.heartbeat_allowed();
         let period = self.ctx.store.cfg.heartbeat_period_ms * MS;
@@ -603,6 +598,41 @@ impl GatewayMachine {
 impl Default for GatewayMachine {
     fn default() -> Self {
         Self::new(crate::config::installed())
+    }
+}
+
+impl GatewayMachine {
+    /// Rule LG: open the stream while the link is up; with `while_armed`,
+    /// restart it `log_rotate_delay_ms` after each disarm so every arming
+    /// session gets its own file. The link log rolls at every arming edge.
+    fn logging(&mut self, now: u64) {
+        let Ctx { store, out } = &mut self.ctx;
+        let want = store.want_log();
+        let armed = store.link_up() && store.vehicle.armed;
+        if want != store.log_active {
+            store.log_active = want;
+            store.log_session_armed = false;
+            store.log_disarmed_since_ns = None;
+            out.push(Outbound::LogControl { start: want });
+            store.status_dirty = true;
+        } else if want && store.cfg.log_mode == LogMode::WhileArmed {
+            if armed {
+                store.log_session_armed = true;
+                store.log_disarmed_since_ns = None;
+            } else if store.log_session_armed {
+                let since = *store.log_disarmed_since_ns.get_or_insert(now);
+                if now.saturating_sub(since) >= store.cfg.log_rotate_delay_ms * MS {
+                    store.log_session_armed = false;
+                    store.log_disarmed_since_ns = None;
+                    out.push(Outbound::LogControl { start: false });
+                    out.push(Outbound::LogControl { start: true });
+                }
+            }
+        }
+        if armed != store.link_log_armed {
+            store.link_log_armed = armed;
+            out.push(Outbound::RollLinkLog);
+        }
     }
 }
 

@@ -339,25 +339,67 @@ fn heartbeat_on_the_ground_without_route() {
     assert_eq!(heartbeats(&out), 1);
 }
 
-/// LG, default `always`: the DataFlash stream starts on connect, before
-/// arming (ArduPilot's MAVLink log backend fails the arming check otherwise).
-#[test]
-fn logging_starts_on_connect() {
-    let mut r = Rig::new();
-    let out = r.at(0, telemetry(false, true, MODE_GUIDED));
-    assert!(out.iter().any(|o| matches!(o, Outbound::LogControl { start: true })));
+fn log_controls(out: &[Outbound]) -> Vec<bool> {
+    out.iter()
+        .filter_map(|o| match o {
+            Outbound::LogControl { start } => Some(*start),
+            _ => None,
+        })
+        .collect()
 }
 
-/// LG, `while_armed`: the stream starts on arming and stops on disarming.
+fn link_log_rolls(out: &[Outbound]) -> usize {
+    out.iter().filter(|o| matches!(o, Outbound::RollLinkLog)).count()
+}
+
+/// LG: the DataFlash stream opens on connect, before arming (ArduPilot's
+/// MAVLink log backend fails the arming check otherwise), and stays open
+/// through arming.
 #[test]
-fn logging_follows_arming() {
-    let mut r = Rig::with(GatewayConfig { log_mode: LogMode::WhileArmed, ..GatewayConfig::default() });
-    let out = r.at(0, telemetry(false, true, MODE_GUIDED));
-    assert!(!out.iter().any(|o| matches!(o, Outbound::LogControl { .. })));
+fn logging_opens_on_connect_and_survives_arming() {
+    let mut r = Rig::new();
+    assert_eq!(log_controls(&r.at(0, telemetry(false, true, MODE_GUIDED))), vec![true]);
     let out = r.after(5, telemetry(true, true, MODE_GUIDED));
-    assert!(out.iter().any(|o| matches!(o, Outbound::LogControl { start: true })));
-    let out = r.after(5, telemetry(false, true, MODE_GUIDED));
-    assert!(out.iter().any(|o| matches!(o, Outbound::LogControl { start: false })));
+    assert!(log_controls(&out).is_empty());
+    assert_eq!(link_log_rolls(&out), 1, "arming edge");
+}
+
+/// LG, `while_armed`: the stream restarts (a new file) log_rotate_delay
+/// after a disarm, once per arming session, and not before the delay.
+#[test]
+fn logging_rotates_after_each_disarm() {
+    let mut r = Rig::new();
+    r.at(0, telemetry(false, true, MODE_GUIDED));
+    r.after(5, telemetry(true, true, MODE_GUIDED));
+    let out = r.after(500, telemetry(false, true, MODE_GUIDED));
+    assert!(log_controls(&out).is_empty(), "not before the delay");
+    assert_eq!(link_log_rolls(&out), 1, "disarm edge");
+    for _ in 0..19 {
+        assert!(log_controls(&r.after(1000, telemetry(false, true, MODE_GUIDED))).is_empty(), "autopilot still logging the tail");
+    }
+    assert_eq!(log_controls(&r.after(1000, telemetry(false, true, MODE_GUIDED))), vec![false, true]);
+    assert!(log_controls(&r.after(5000, telemetry(false, true, MODE_GUIDED))).is_empty(), "once per session");
+}
+
+/// LG, re-arming within the delay keeps the session (and its file).
+#[test]
+fn logging_keeps_the_file_when_rearmed_within_the_delay() {
+    let mut r = Rig::new();
+    r.at(0, telemetry(false, true, MODE_GUIDED));
+    r.after(5, telemetry(true, true, MODE_GUIDED));
+    r.after(500, telemetry(false, true, MODE_GUIDED));
+    r.after(5000, telemetry(true, true, MODE_GUIDED));
+    assert!(log_controls(&r.after(30_000, telemetry(true, true, MODE_GUIDED))).is_empty());
+}
+
+/// LG, `always`: one stream per connection, no rotation.
+#[test]
+fn logging_always_never_rotates() {
+    let mut r = Rig::with(GatewayConfig { log_mode: LogMode::Always, ..GatewayConfig::default() });
+    r.at(0, telemetry(false, true, MODE_GUIDED));
+    r.after(5, telemetry(true, true, MODE_GUIDED));
+    r.after(500, telemetry(false, true, MODE_GUIDED));
+    assert!(log_controls(&r.after(30_000, telemetry(false, true, MODE_GUIDED))).is_empty());
 }
 
 /// AUTO_RTL (the landing sequence after the failsafe's `DO_LAND_START`

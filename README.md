@@ -54,12 +54,13 @@ autopilot-gateway --dump COPPER_LOG                    # recorded events and eff
 
 ```sh
 nix-shell sitl/shell.nix --run \
-  "sitl/run.sh ARDUCOPTER_SITL_BIN COPTER_PARM OUT_DIR [flight|contingency]"
+  "sitl/run.sh ARDUCOPTER_SITL_BIN COPTER_PARM OUT_DIR [flight|sessions|contingency]"
 ```
 
 `flight` takes the lease, uploads a route, arms, takes off, engages the
 custom controller, streams flat setpoints on a circle, checks that a disarm in
-flight is refused and lands. `contingency` stops publishing routes in flight
+flight is refused and lands. `sessions` flies twice and checks that each
+arming session has its own complete DataFlash file. `contingency` stops publishing routes in flight
 and checks that the gateway withholds its heartbeat and the autopilot flies
 the route home. Both then check the streamed DataFlash log for the
 setpoint, controller-status, mission-write and command records, and run the

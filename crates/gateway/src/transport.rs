@@ -137,6 +137,8 @@ impl Transport for GatewayTransport {
                 Outbound::Nothing => {}
                 Outbound::LogControl { start } => {
                     let _ = log_ctl_tx.send(start);
+                }
+                Outbound::RollLinkLog => {
                     if let Some(log) = &link_log {
                         log.roll();
                     }

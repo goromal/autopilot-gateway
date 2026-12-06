@@ -11,9 +11,14 @@ pub enum RouteSource {
     ContingencyManagerOnly,
 }
 
-/// When the autopilot's DataFlash log is streamed. ArduPilot's MAVLink log
-/// backend fails the arming check while it is not streaming, so `always` is
-/// the default; `while_armed` needs that arming check disabled.
+/// How the autopilot's DataFlash stream is divided into files. The stream is
+/// open whenever the link is up (unless `off`): ArduPilot's MAVLink log
+/// backend fails the arming check while no stream is open, drops anything
+/// written before the stream starts, and with `LOG_DISARMED 0` writes nothing
+/// while disarmed, so an open stream costs nothing on the ground.
+/// `while_armed` restarts the stream (and so the file) `log_rotate_delay_ms`
+/// after each disarm, giving one file per arming session; `always` keeps one
+/// file per connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LogMode {
@@ -50,6 +55,11 @@ pub struct GatewayConfig {
     pub route_source: RouteSource,
     pub engage_aux_function: u16,
     pub log_mode: LogMode,
+    /// ms after a disarm before the stream restarts. ArduPilot keeps logging
+    /// for 15 s after a disarm (HAL_LOGGER_ARM_PERSIST); the restart waits
+    /// for that tail and its acknowledgements (STOP discards unacknowledged
+    /// blocks). Re-arming sooner continues the same file.
+    pub log_rotate_delay_ms: u64,
     pub status_period_ms: u64,
     /// Message id → requested rate in Hz, sent on every connect.
     pub stream_rates: Vec<(u32, f32)>,
@@ -110,7 +120,8 @@ impl Default for GatewayConfig {
             default_priority: 2,
             route_source: RouteSource::ContingencyManagerOnly,
             engage_aux_function: 109,
-            log_mode: LogMode::Always,
+            log_mode: LogMode::WhileArmed,
+            log_rotate_delay_ms: 20_000,
             status_period_ms: 500,
             stream_rates: vec![
                 (crate::mav::MSG_LOCAL_POSITION_NED, 50.0),

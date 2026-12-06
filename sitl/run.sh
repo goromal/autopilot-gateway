@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one SITL scenario through the gateway.
-#   sitl/run.sh ARDUCOPTER_BIN COPTER_PARM OUT_DIR [flight|contingency]
+#   sitl/run.sh ARDUCOPTER_BIN COPTER_PARM OUT_DIR [flight|sessions|contingency]
 # ARDUCOPTER_BIN is a SITL build of the firmware branch with the gateway link;
 # COPTER_PARM is ArduPilot's Tools/autotest/default_params/copter.parm.
 set -euo pipefail

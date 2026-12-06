@@ -60,6 +60,11 @@ pub struct GatewayStore {
     // --- heartbeat, logging, status ---
     pub last_heartbeat_sent_ns: Option<u64>,
     pub log_active: bool,
+    /// The open stream has carried an arming session (rule LG).
+    pub log_session_armed: bool,
+    pub log_disarmed_since_ns: Option<u64>,
+    /// Armed state at the last link-log roll (arming edges).
+    pub link_log_armed: bool,
     pub log_blocks_written: u64,
     pub log_gaps: u64,
     pub gcs_actions: u64,
@@ -95,6 +100,9 @@ impl GatewayStore {
             drops: BTreeMap::new(),
             last_heartbeat_sent_ns: None,
             log_active: false,
+            log_session_armed: false,
+            log_disarmed_since_ns: None,
+            link_log_armed: false,
             log_blocks_written: 0,
             log_gaps: 0,
             gcs_actions: 0,
@@ -184,14 +192,9 @@ impl GatewayStore {
         }
     }
 
-    /// Rule LG.
+    /// Rule LG: the stream is open whenever the link is up.
     pub fn want_log(&self) -> bool {
-        self.link_up()
-            && match self.cfg.log_mode {
-                LogMode::Always => true,
-                LogMode::WhileArmed => self.vehicle.armed,
-                LogMode::Off => false,
-            }
+        self.link_up() && self.cfg.log_mode != LogMode::Off
     }
 
     pub fn holds(&self, lease_id: u64) -> bool {
