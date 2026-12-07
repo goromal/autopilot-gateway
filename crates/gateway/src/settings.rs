@@ -12,7 +12,7 @@ pub struct Settings {
     /// `tcp:HOST:PORT`, `udpout:HOST:PORT`, `udpin:ADDR:PORT` or
     /// `serial:DEVICE:BAUD`.
     pub autopilot_endpoint: String,
-    /// `udp:ADDR:PORT` to listen on; the first sender becomes the peer.
+    /// `udp:ADDR:PORT` to listen on; every recent sender is a peer.
     /// Empty disables the GCS relay.
     pub gcs_endpoint: String,
     pub gateway_sysid: u8,

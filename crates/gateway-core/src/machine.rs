@@ -429,8 +429,9 @@ impl GatewayMachine {
                 veh.v = *v;
                 self.ctx.store.vehicle_changed = true;
             }
-            Inbound::Attitude { q } => {
+            Inbound::Attitude { q, w } => {
                 self.ctx.store.vehicle.q = *q;
+                self.ctx.store.vehicle.w = *w;
                 self.ctx.store.vehicle_changed = true;
             }
             Inbound::Gps { fix_type, .. } => {

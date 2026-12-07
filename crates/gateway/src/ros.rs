@@ -198,6 +198,7 @@ fn publish(
                 position_ned: vector3(&s.p),
                 velocity_ned: vector3(&s.v),
                 attitude_q: s.q.to_vec(),
+                angular_velocity_frd: Vector3 { x: f64::from(s.w[0]), y: f64::from(s.w[1]), z: f64::from(s.w[2]) },
                 gps_fix: s.gps_fix,
                 battery_v: s.battery_v,
                 battery_pct: s.battery_pct,

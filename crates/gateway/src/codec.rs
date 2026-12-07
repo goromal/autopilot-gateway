@@ -110,7 +110,9 @@ pub fn decode(ids: &Ids, frame: &MAVLinkMessageRaw, msg: &MavMessage) -> Option<
             p: vec3(m.x, m.y, m.z),
             v: vec3(m.vx, m.vy, m.vz),
         },
-        MavMessage::ATTITUDE_QUATERNION(m) => Inbound::Attitude { q: [m.q1, m.q2, m.q3, m.q4] },
+        MavMessage::ATTITUDE_QUATERNION(m) => {
+            Inbound::Attitude { q: [m.q1, m.q2, m.q3, m.q4], w: [m.rollspeed, m.pitchspeed, m.yawspeed] }
+        }
         MavMessage::GPS_RAW_INT(m) => {
             Inbound::Gps { fix_type: m.fix_type.to_u8().unwrap_or(0), satellites: m.satellites_visible }
         }

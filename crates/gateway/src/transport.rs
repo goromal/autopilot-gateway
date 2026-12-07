@@ -75,15 +75,15 @@ impl Transport for GatewayTransport {
             None
         } else {
             let socket = Arc::new(gcs::bind(&s.gcs_endpoint)?);
-            let peer = Arc::new(Mutex::new(None));
+            let peers = Arc::new(gcs::Peers::default());
             let gcs_counters = Arc::new(gcs::GcsCounters::default());
             let (down_tx, down_rx) = bounded(FRAME_QUEUE);
             {
-                let (socket, peer, counters) = (socket.clone(), peer.clone(), gcs_counters.clone());
-                spawn("gcs-down", None, move || gcs::run_downlink(socket, peer, down_rx, counters));
+                let (socket, peers, counters) = (socket.clone(), peers.clone(), gcs_counters.clone());
+                spawn("gcs-down", None, move || gcs::run_downlink(socket, peers, down_rx, counters));
             }
             let (relay_tx, cycle) = (relay_tx.clone(), tx_in.clone());
-            spawn("gcs-up", None, move || gcs::run_uplink(ids, socket, peer, relay_tx, cycle, gcs_counters));
+            spawn("gcs-up", None, move || gcs::run_uplink(ids, socket, peers, relay_tx, cycle, gcs_counters));
             Some(down_tx)
         };
 

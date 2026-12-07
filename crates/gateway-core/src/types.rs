@@ -98,7 +98,8 @@ pub enum Inbound {
     CommandAck { command: u16, result: u8 },
     ControllerStatus { last_seq: u32, age_ms: u16, flags: u8 },
     LocalPosition { time_boot_ms: u32, p: Vec3, v: Vec3 },
-    Attitude { q: [f32; 4] },
+    /// Attitude quaternion (w, x, y, z) and body rates (FRD, rad/s).
+    Attitude { q: [f32; 4], w: [f32; 3] },
     Gps { fix_type: u8, satellites: u8 },
     Battery { voltage_v: f32, remaining_pct: i8 },
     StatusText { severity: u8, text: String },
@@ -147,6 +148,8 @@ pub struct VehicleState {
     pub p: Vec3,
     pub v: Vec3,
     pub q: [f32; 4],
+    /// Body rates, FRD, rad/s.
+    pub w: [f32; 3],
     pub gps_fix: u8,
     pub battery_v: f32,
     pub battery_pct: i8,
