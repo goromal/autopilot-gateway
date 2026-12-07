@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
 use gateway_core::types::{Inbound, Outbound};
@@ -22,6 +22,8 @@ use crate::settings::Settings;
 
 const FRAME_QUEUE: usize = 1024;
 const ROS_RESTART_DELAY: Duration = Duration::from_secs(1);
+/// Longest wait for the link writer to send the final frames at shutdown.
+const SHUTDOWN_FLUSH: Duration = Duration::from_millis(500);
 
 pub struct GatewayTransport {
     pub settings: Settings,
@@ -148,8 +150,15 @@ impl Transport for GatewayTransport {
                 }
             }
         }
-        // The DAG is gone. Shut the ROS 2 node down before the process exits;
-        // the link threads hold no middleware state and end with the process.
+        // The DAG is gone. End the DataFlash session (A16) and give the link
+        // writer a moment to send it, then shut the ROS 2 node down before
+        // the process exits; the link threads hold no middleware state and
+        // end with the process.
+        let _ = gw_tx.send(codec::log_status(&ids, codec::REMOTE_LOG_STOP, true));
+        let deadline = Instant::now() + SHUTDOWN_FLUSH;
+        while !gw_tx.is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         drop(ros_tx);
         let _ = ros_thread.join();
         Ok(())

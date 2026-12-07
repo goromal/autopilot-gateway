@@ -205,7 +205,7 @@ pub fn encode(ids: &Ids, out: &Outbound) -> Option<MavMessage> {
         }),
         Outbound::Heartbeat => MavMessage::HEARTBEAT(HEARTBEAT_DATA {
             custom_mode: 0,
-            mavtype: MavType::MAV_TYPE_GCS,
+            mavtype: MavType::MAV_TYPE_ONBOARD_CONTROLLER,
             autopilot: MavAutopilot::MAV_AUTOPILOT_INVALID,
             base_mode: MavModeFlag::empty(),
             system_status: MavState::MAV_STATE_ACTIVE,
