@@ -36,7 +36,7 @@ pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; }
 trap cleanup EXIT
 
-(cd "$out/sitl" && exec "$arducopter" --model + --speedup 1 -I0 \
+(cd "$out/sitl" && exec "$arducopter" --model quad --speedup 1 -I0 \
     --home -35.363262,149.165237,584,0 --defaults "$copter_parm,$out/sitl/extra.parm" >sitl.log 2>&1) &
 pids+=($!)
 sleep 2
