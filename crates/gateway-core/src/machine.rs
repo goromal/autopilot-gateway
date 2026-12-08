@@ -605,7 +605,8 @@ impl Default for GatewayMachine {
 impl GatewayMachine {
     /// Rule LG: open the stream while the link is up; with `while_armed`,
     /// restart it `log_rotate_delay_ms` after each disarm so every arming
-    /// session gets its own file. The link log rolls at every arming edge.
+    /// session gets its own file. Every arming edge is reported (link log,
+    /// flight-session record).
     fn logging(&mut self, now: u64) {
         let Ctx { store, out } = &mut self.ctx;
         let want = store.want_log();
@@ -632,7 +633,7 @@ impl GatewayMachine {
         }
         if armed != store.link_log_armed {
             store.link_log_armed = armed;
-            out.push(Outbound::RollLinkLog);
+            out.push(Outbound::ArmingEdge { armed });
         }
     }
 }

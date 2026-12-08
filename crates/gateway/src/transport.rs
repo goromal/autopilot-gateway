@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
 use gateway_core::types::{Inbound, Outbound};
@@ -18,6 +18,7 @@ use crate::gcs;
 use crate::link::{self, Endpoint, LinkCounters, ReaderSinks};
 use crate::linklog;
 use crate::ros;
+use crate::sessions::Sessions;
 use crate::settings::Settings;
 
 const FRAME_QUEUE: usize = 1024;
@@ -129,6 +130,7 @@ impl Transport for GatewayTransport {
         }
         drop(tx_in);
 
+        let mut sessions = Sessions::new(s.session_dir.clone());
         // Route every effect, in decision order per destination.
         while let Ok(out) = rx_out.recv() {
             if let Some(msg) = codec::encode(&ids, &out) {
@@ -140,15 +142,21 @@ impl Transport for GatewayTransport {
                 Outbound::LogControl { start } => {
                     let _ = log_ctl_tx.send(start);
                 }
-                Outbound::RollLinkLog => {
+                Outbound::ArmingEdge { armed } => {
                     if let Some(log) = &link_log {
                         log.roll();
+                    }
+                    if let Err(e) = sessions.edge(armed, SystemTime::now()) {
+                        eprintln!("session record {}: {e}", s.session_dir.display());
                     }
                 }
                 other => {
                     let _ = ros_tx.send(other);
                 }
             }
+        }
+        if let Err(e) = sessions.shutdown(SystemTime::now()) {
+            eprintln!("session record {}: {e}", s.session_dir.display());
         }
         // The DAG is gone. End the DataFlash session (A16) and give the link
         // writer a moment to send it, then shut the ROS 2 node down before

@@ -33,6 +33,7 @@ from autopilot_gateway_interfaces.msg import (
 )
 from autopilot_gateway_interfaces.srv import AcquireControl, Command, ReleaseControl
 from geometry_msgs.msg import PoseStamped, Vector3
+from tf2_msgs.msg import TFMessage
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 
@@ -64,6 +65,10 @@ class Client(Node):
         self.create_subscription(GatewayStatus, f"{NS}/gateway_status", lambda m: setattr(self, "gw", m), reliable)
         self.create_subscription(ContingencyStatus, f"{NS}/contingency_status", lambda m: setattr(self, "cont", m), reliable)
         self.create_subscription(StatusText, f"{NS}/status_text", self._text, QoSProfile(depth=50))
+        self.pose = None
+        self.tf = None
+        self.create_subscription(PoseStamped, f"{NS}/pose", lambda m: setattr(self, "pose", m), reliable)
+        self.create_subscription(TFMessage, "/tf", lambda m: setattr(self, "tf", m), QoSProfile(depth=100))
         self.acquire_cli = self.create_client(AcquireControl, f"{NS}/acquire_control")
         self.release_cli = self.create_client(ReleaseControl, f"{NS}/release_control")
         self.command_cli = self.create_client(Command, f"{NS}/command")
@@ -234,6 +239,29 @@ def contingency(node):
           f"final position {node.state.position_ned.x:.1f}, {node.state.position_ned.y:.1f}")
 
 
+def standard_outputs(node):
+    # Pose and TF in ROS conventions: ENU world (z up), FLU body.
+    p = node.pose
+    check("pose published in map (ENU)", p is not None and p.header.frame_id == "map", p and p.header.frame_id)
+    if p is not None and node.state is not None:
+        ned = node.state.position_ned
+        enu = p.pose.position
+        check("pose is the NED position in ENU",
+              abs(enu.x - ned.y) < 0.5 and abs(enu.y - ned.x) < 0.5 and abs(enu.z + ned.z) < 0.5,
+              f"enu=({enu.x:.2f},{enu.y:.2f},{enu.z:.2f}) ned=({ned.x:.2f},{ned.y:.2f},{ned.z:.2f})")
+    t = node.tf
+    check("map -> base_link on /tf", t is not None and any(
+        tr.header.frame_id == "map" and tr.child_frame_id == "base_link" for tr in t.transforms))
+
+
+def session_records(session_dir, expect):
+    import json
+    records = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(session_dir, "*.json")))]
+    print(f"  sessions: {records}")
+    closed = [r for r in records if r["closed_by"] == "disarm"]
+    check("one closed session record per flight", len(closed) == expect, f"{len(closed)} of {len(records)}")
+
+
 def dataflash_coverage(log_dir, expect_files):
     from pymavlink import DFReader
 
@@ -272,6 +300,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("phase", choices=["flight", "sessions", "contingency"])
     ap.add_argument("--log-dir", required=True)
+    ap.add_argument("--session-dir", default=None)
     args = ap.parse_args()
 
     rclpy.init()
@@ -287,7 +316,11 @@ def main():
             print(f"  gateway status: state={node.gw.state} drops={dict(zip(node.gw.drop_reasons, node.gw.drop_counts))} "
                   f"log_blocks={node.gw.log_blocks_written} gaps={node.gw.log_gaps}")
         time.sleep(2)
-        dataflash_coverage(args.log_dir, 2 if args.phase == "sessions" else 1)
+        standard_outputs(node)
+        flights = 2 if args.phase == "sessions" else 1
+        dataflash_coverage(args.log_dir, flights)
+        if args.session_dir and args.phase != "contingency":
+            session_records(args.session_dir, flights)
     finally:
         stop.set()
         rclpy.try_shutdown()

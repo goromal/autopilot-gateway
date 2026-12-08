@@ -26,6 +26,7 @@ autopilot_endpoint = "tcp:127.0.0.1:5760"
 gcs_endpoint = "udp:127.0.0.1:14550"
 log_dir = "$out/dataflash"
 copper_log_dir = "$out/copper"
+session_dir = "$out/sessions"
 link_log_enabled = ${LINK_LOG:-false}
 link_log_dir = "$out/tlog"
 [core]
@@ -45,7 +46,7 @@ pids+=($!)
 gw=$!
 
 status=0
-timeout 600 python3 "$here/scenario.py" "$phase" --log-dir "$out/dataflash" | tee "$out/scenario.log" || status=$?
+timeout 600 python3 "$here/scenario.py" "$phase" --log-dir "$out/dataflash" --session-dir "$out/sessions" | tee "$out/scenario.log" || status=$?
 kill -TERM "$gw" 2>/dev/null || true
 wait "$gw" 2>/dev/null || true
 "$gateway" --replay "$(ls "$out"/copper/*Z.copper | tail -1)" "$out/gateway.toml" | tee "$out/replay.log" || status=1

@@ -27,6 +27,8 @@ pub struct Settings {
     /// Bytes of copper logs kept; the oldest runs are deleted at startup
     /// beyond this.
     pub copper_log_keep_bytes: u64,
+    /// Flight-session records (see sessions.rs).
+    pub session_dir: PathBuf,
     /// ROS 2 namespace and node name.
     pub ros_namespace: String,
     pub ros_node_name: String,
@@ -49,6 +51,7 @@ impl Default for Settings {
             link_log_data_blocks: false,
             copper_log_dir: "/var/lib/autopilot-gateway/copper".into(),
             copper_log_keep_bytes: 2 << 30,
+            session_dir: "/var/lib/autopilot-gateway/sessions".into(),
             ros_namespace: "/autopilot".into(),
             ros_node_name: "gateway".into(),
             transport_fifo_priority: 0,

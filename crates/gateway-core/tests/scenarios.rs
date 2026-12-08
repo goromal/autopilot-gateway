@@ -349,7 +349,7 @@ fn log_controls(out: &[Outbound]) -> Vec<bool> {
 }
 
 fn link_log_rolls(out: &[Outbound]) -> usize {
-    out.iter().filter(|o| matches!(o, Outbound::RollLinkLog)).count()
+    out.iter().filter(|o| matches!(o, Outbound::ArmingEdge { .. })).count()
 }
 
 /// LG: the DataFlash stream opens on connect, before arming (ArduPilot's

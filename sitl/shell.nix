@@ -4,7 +4,7 @@ let
   pkgs = import ../nix/pkgs.nix;
   interfaces = import ../nix/interfaces.nix { inherit pkgs; };
   rosEnv = pkgs.rosPackages.jazzy.buildEnv {
-    paths = with pkgs.rosPackages.jazzy; [ ros-core rclpy ros2cli ros2topic ros2service std-msgs nav-msgs geometry-msgs interfaces ];
+    paths = with pkgs.rosPackages.jazzy; [ ros-core rclpy ros2cli ros2topic ros2service std-msgs nav-msgs geometry-msgs tf2-msgs interfaces ];
   };
 in
 pkgs.mkShell {

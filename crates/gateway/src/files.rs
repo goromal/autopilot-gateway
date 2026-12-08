@@ -12,6 +12,12 @@ pub fn utc_stamp(t: SystemTime) -> String {
     format!("{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
+/// `YYYY-MM-DDTHH:MM:SSZ` (ISO 8601, UTC).
+pub fn utc_iso(t: SystemTime) -> String {
+    let s = utc_stamp(t);
+    format!("{}-{}-{}T{}:{}:{}Z", &s[0..4], &s[4..6], &s[6..8], &s[9..11], &s[11..13], &s[13..15])
+}
+
 /// The run a copper-log file belongs to: `<stamp>.copper` (copper's link to
 /// the first slab) and `<stamp>_<n>.copper` (the slabs) share `<stamp>`.
 fn copper_run(name: &str) -> Option<&str> {

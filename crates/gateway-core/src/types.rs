@@ -199,9 +199,10 @@ pub enum Outbound {
     /// Start or stop streaming the DataFlash log (the transport sends
     /// REMOTE_LOG_BLOCK_STATUS START/STOP and opens or closes the file).
     LogControl { start: bool },
-    /// Close the link log's file at an arming edge; the next frame opens a
-    /// new one.
-    RollLinkLog,
+    /// The vehicle armed or disarmed (as observed while the link is up; a
+    /// link loss counts as disarmed). The transport starts a new link-log
+    /// file and opens or closes the flight-session record.
+    ArmingEdge { armed: bool },
     // --- to ROS 2 clients ---
     AcquireReply { req_id: u64, granted: bool, lease_id: u64, priority: u8, holder: String, reason: String },
     ReleaseReply { req_id: u64, released: bool, reason: String },

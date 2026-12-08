@@ -4,7 +4,7 @@ let
   pkgs = import ./nix/pkgs.nix;
   interfaces = import ./nix/interfaces.nix { inherit pkgs; };
   rosEnv = pkgs.rosPackages.jazzy.buildEnv {
-    paths = with pkgs.rosPackages.jazzy; [ ros-core std-msgs nav-msgs geometry-msgs interfaces ];
+    paths = with pkgs.rosPackages.jazzy; [ ros-core std-msgs nav-msgs geometry-msgs tf2-msgs interfaces ];
   };
   rust = pkgs.rust-bin.stable."1.95.0".default.override { extensions = [ "rustfmt" "clippy" ]; };
 in
