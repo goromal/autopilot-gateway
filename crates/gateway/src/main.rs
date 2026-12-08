@@ -61,8 +61,19 @@ fn run(settings: Settings) -> Result<(), String> {
     if !gateway_core::config::install(settings.core.clone()) {
         return Err("configuration installed twice".into());
     }
-    std::fs::create_dir_all(&settings.copper_log_dir).map_err(|e| format!("{}: {e}", settings.copper_log_dir.display()))?;
-    let log_base = settings.copper_log_dir.join("gateway.copper");
+    let dir = &settings.copper_log_dir;
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    // Make room for this run within the retention budget, then start a new
+    // log named after the run's start time (a restart never overwrites the
+    // log of the run before it).
+    let reserve = SLAB_SIZE.unwrap_or(0) as u64;
+    for f in files::prune_copper_logs(dir, settings.copper_log_keep_bytes.saturating_sub(reserve))
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+    {
+        eprintln!("copper log retention: deleted {}", f.display());
+    }
+    let log_base = dir.join(format!("{}.copper", files::utc_stamp(std::time::SystemTime::now())));
+    eprintln!("recording decisions to {}", log_base.display());
 
     let stop = Arc::new(AtomicBool::new(false));
     for signal in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {

@@ -21,8 +21,12 @@ pub struct Settings {
     pub link_log_enabled: bool,
     pub link_log_dir: PathBuf,
     pub link_log_data_blocks: bool,
-    /// Copper log of every recorded cycle (`<dir>/gateway.copper`).
+    /// Copper log of every recorded cycle, one per run
+    /// (`<dir>/<UTC start>.copper`).
     pub copper_log_dir: PathBuf,
+    /// Bytes of copper logs kept; the oldest runs are deleted at startup
+    /// beyond this.
+    pub copper_log_keep_bytes: u64,
     /// ROS 2 namespace and node name.
     pub ros_namespace: String,
     pub ros_node_name: String,
@@ -44,6 +48,7 @@ impl Default for Settings {
             link_log_dir: "/var/lib/autopilot-gateway/tlog".into(),
             link_log_data_blocks: false,
             copper_log_dir: "/var/lib/autopilot-gateway/copper".into(),
+            copper_log_keep_bytes: 2 << 30,
             ros_namespace: "/autopilot".into(),
             ros_node_name: "gateway".into(),
             transport_fifo_priority: 0,

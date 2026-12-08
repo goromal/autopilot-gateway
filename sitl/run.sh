@@ -48,5 +48,5 @@ status=0
 timeout 600 python3 "$here/scenario.py" "$phase" --log-dir "$out/dataflash" | tee "$out/scenario.log" || status=$?
 kill -TERM "$gw" 2>/dev/null || true
 wait "$gw" 2>/dev/null || true
-"$gateway" --replay "$out/copper/gateway.copper" "$out/gateway.toml" | tee "$out/replay.log" || status=1
+"$gateway" --replay "$(ls "$out"/copper/*Z.copper | tail -1)" "$out/gateway.toml" | tee "$out/replay.log" || status=1
 exit $status

@@ -43,12 +43,78 @@ settings (under `[core]`). The autopilot needs `MAV_GCS_SYSID 245`,
 `FS_GCS_ENABLE 6`, `FS_GCS_TIMEOUT 5`, and the MAVLink bit in
 `LOG_BACKEND_TYPE` for the DataFlash stream.
 
-Recorded runs can be checked and inspected offline:
+## Recording and replay
+
+### What is recorded
+
+The gateway writes three records, each under a directory set in the config.
+The defaults are under `/var/lib/autopilot-gateway/`; the anixpkgs drone
+configuration uses `/data/drone/autopilot-gateway/`.
+
+| Record | Path (config key) | Contents | When |
+| --- | --- | --- | --- |
+| Decision log | `copper/<UTC start>.copper` (`copper_log_dir`) | Every 200 Hz cycle: the inputs it drained (autopilot messages, ROS 2 requests and topics, ground-station observations) with the cycle time, and every effect it produced. It is the input to replay. | Always, one log per run. A restart starts a new log. At startup the oldest runs are deleted until the directory fits in `copper_log_keep_bytes` (default 2 GiB). Each log is written in 64 MiB slabs (`<UTC start>_<n>.copper`); `<UTC start>.copper` links to the first. |
+| Autopilot DataFlash | `dataflash/<UTC start>_<n>.bin` (`log_dir`) | The autopilot's own log, streamed over MAVLink. It includes the link records `FSP`/`FSPH` (every flat setpoint received, including rejected ones), `ICS` (controller status sent), `MISW` (mission items written) and `MAVC` (commands). | Under `[core] log_mode`. With `while_armed` (the default), each arming session gets its own file; the next file starts 20 s after a disarm (`log_rotate_delay_ms`), past ArduPilot's 15 s of post-disarm logging. `always` keeps one file per connection; `off` streams nothing. Needs the MAVLink bit in the autopilot's `LOG_BACKEND_TYPE`. |
+| Link log | `tlog/<UTC start>_<n>.tlog` (`link_log_dir`) | Every frame on the autopilot link, both directions, with UTC receive and send times: a standard `.tlog` for pymavlink and MAVExplorer. DataFlash blocks are left out unless `link_log_data_blocks = true`. | Only with `link_log_enabled = true` (default off). A new file starts at every arming edge. |
+
+The gateway closes all three cleanly on SIGTERM (`systemctl stop`
+autopilot-gateway): it ends the DataFlash session and flushes the decision
+log. A log cut short by a crash or power loss stays readable up to its last
+complete cycle.
+
+To keep a run, copy the directory off the vehicle, for example
+`rsync -a drone:/data/drone/autopilot-gateway/ ./flight-2026-12-08/`.
+
+### Replay
+
+Replay feeds every recorded cycle, in order, through a fresh decision state
+machine and compares its effects with the recorded ones:
 
 ```sh
-autopilot-gateway --replay COPPER_LOG [CONFIG.toml]   # re-decide every cycle and compare
-autopilot-gateway --dump COPPER_LOG                    # recorded events and effects
+autopilot-gateway --replay copper/20261208T043352Z.copper gateway.toml
 ```
+
+Pass the configuration the run used. Only its `[core]` settings matter, and
+different settings make the decisions diverge. On an anixpkgs machine the
+config is the TOML file named in the service's command line
+(`systemctl cat autopilot-gateway`). Replay needs no autopilot, ROS 2 graph
+or network. It prints a report and exits non-zero on divergence or a gap in
+the cycle sequence:
+
+```
+replayed 21237 cycle(s): GateReport { steps: 21237, divergent: 0, first_divergence: None, id_gaps: [] }
+```
+
+`divergent: 0` means the recorded decisions follow from the recorded inputs
+and the code. If it is non-zero, `first_divergence` names the first cycle
+that differs. The usual causes are a configuration that differs from the
+run's, or a gateway built from different code than the one that recorded
+the log.
+
+### Inspecting a run
+
+`--dump` prints every recorded event and effect except the periodic
+telemetry (positions, attitude, heartbeats, setpoint stream). Each line
+shows the cycle time in seconds since the gateway started, the cycle id,
+and the direction:
+
+```sh
+autopilot-gateway --dump copper/20261208T043352Z.copper | less
+autopilot-gateway --dump copper/20261208T043352Z.copper | grep Command                       # commands and results
+autopilot-gateway --dump copper/20261208T043352Z.copper | grep -E 'Mission|ContingencyRoute'  # route uploads
+```
+
+```
+    20.195   4039 out MissionCount { count: 67 }
+    20.200   4040 in  MissionRequest { seq: 0 }
+```
+
+The DataFlash `.bin` and `.tlog` files open in the usual ArduPilot tools,
+for example `mavlogdump.py --types FSP,ICS,MISW,MAVC <file>.bin` or
+MAVExplorer. The `.bin` covers the autopilot's side of every setpoint,
+command and mission write. With the link log enabled, the `.tlog` adds the
+gateway's send time of each frame; the setpoint `seq` and the gateway's
+`TIMESYNC` exchanges join the two.
 
 ## SITL scenario
 
@@ -62,6 +128,6 @@ custom controller, streams flat setpoints on a circle, checks that a disarm in
 flight is refused and lands. `sessions` flies twice and checks that each
 arming session has its own complete DataFlash file. `contingency` stops publishing routes in flight
 and checks that the gateway withholds its heartbeat and the autopilot flies
-the route home. Both then check the streamed DataFlash log for the
-setpoint, controller-status, mission-write and command records, and run the
-replay gate over the copper log.
+the route home. All three then check the streamed DataFlash log for the
+setpoint, controller-status, mission-write and command records, and replay
+the run's decision log.
