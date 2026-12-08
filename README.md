@@ -79,7 +79,9 @@ machine and compares its effects with the recorded ones:
 autopilot-gateway --replay copper/20261208T043352Z.copper gateway.toml
 ```
 
-Pass the configuration the run used. Only its `[core]` settings matter, and
+Give replay the run's name, `<UTC start>.copper`, not one of its slabs; it
+reads the slabs itself, so the name need not exist as a file (a pulled log
+has only the slabs). Pass the configuration the run used. Only its `[core]` settings matter, and
 different settings make the decisions diverge. On an anixpkgs machine the
 config is the TOML file named in the service's command line
 (`systemctl cat autopilot-gateway`). Replay needs no autopilot, ROS 2 graph
