@@ -47,9 +47,10 @@ settings (under `[core]`). The autopilot needs `MAV_GCS_SYSID 245`,
 
 ### What is recorded
 
-The gateway writes three records, each under a directory set in the config.
-The defaults are under `/var/lib/autopilot-gateway/`; the anixpkgs drone
-configuration uses `/data/drone/autopilot-gateway/`.
+The gateway writes four records, each under a directory set in the config.
+The defaults are under `/var/lib/autopilot-gateway/`. The anixpkgs drone
+configuration puts them under the drone's log root, `/data/drone/logs/`
+(`autopilot-gateway/` and `sessions/`).
 
 | Record | Path (config key) | Contents | When |
 | --- | --- | --- | --- |
@@ -58,13 +59,16 @@ configuration uses `/data/drone/autopilot-gateway/`.
 | Flight sessions | `sessions/<UTC arming>.json` (`session_dir`) | One record per arming session: `id`, `armed_utc`, `disarmed_utc` (null while flying) and `closed_by` (`disarm` or `shutdown`). A link loss counts as a disarm. Log-collection tools use these windows to select every service's files for a flight. | Always. |
 | Link log | `tlog/<UTC start>_<n>.tlog` (`link_log_dir`) | Every frame on the autopilot link, both directions, with UTC receive and send times: a standard `.tlog` for pymavlink and MAVExplorer. DataFlash blocks are left out unless `link_log_data_blocks = true`. | Only with `link_log_enabled = true` (default off). A new file starts at every arming edge. |
 
-The gateway closes all three cleanly on SIGTERM (`systemctl stop`
+The gateway closes them cleanly on SIGTERM (`systemctl stop`
 autopilot-gateway): it ends the DataFlash session and flushes the decision
 log. A log cut short by a crash or power loss stays readable up to its last
 complete cycle.
 
-To keep a run, copy the directory off the vehicle, for example
-`rsync -a drone:/data/drone/autopilot-gateway/ ./flight-2026-12-08/`.
+On an anixpkgs drone, pull a flight with `drone-logs pull <host>`. It
+copies the session's files from every service (these records, the ROS 2 bag,
+the autopilot's own log) and the gateway configuration in use; see the drone
+SITL README in anixpkgs, `pkgs/nixos/sitl-envs/README.md`. Elsewhere, copy
+the directories, for example `rsync -a host:/var/lib/autopilot-gateway/ ./run/`.
 
 ### Replay
 
