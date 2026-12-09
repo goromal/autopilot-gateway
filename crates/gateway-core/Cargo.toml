@@ -1,0 +1,16 @@
+[package]
+name = "gateway-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Decision logic of the autopilot gateway: lease, guards, setpoint forwarding, contingency route upload and heartbeat rules."
+
+[dependencies]
+msrs-core.workspace = true
+msrs-transport.workspace = true
+cu29.workspace = true
+statig.workspace = true
+bincode.workspace = true
+cu-bincode-derive.workspace = true
+serde.workspace = true

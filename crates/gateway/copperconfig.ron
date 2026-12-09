@@ -1,0 +1,11 @@
+(
+    tasks: [
+        ( id: "ingress", type: "GatewayIngress", config: { "max_batch": 64 } ),
+        ( id: "gateway", type: "GatewayFsm" ),
+        ( id: "egress", type: "GatewayEgress" ),
+    ],
+    cnx: [
+        ( src: "ingress", dst: "gateway", msg: "crate::InboundCycle" ),
+        ( src: "gateway", dst: "egress", msg: "crate::OutboundBatch" ),
+    ],
+)

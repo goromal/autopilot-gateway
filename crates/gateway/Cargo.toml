@@ -1,0 +1,46 @@
+[package]
+name = "autopilot-gateway"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "MAVLink gateway between ROS 2 mission-computer services and ArduPilot."
+
+[dependencies]
+gateway-core = { path = "../gateway-core" }
+msrs-core.workspace = true
+msrs-transport.workspace = true
+cu29.workspace = true
+crossbeam-channel.workspace = true
+serde.workspace = true
+toml = "0.8"
+r2r = "0.9"
+futures = "0.3"
+mavlink-core = { version = "0.21", features = ["std"] }
+bitflags = "2"
+num-derive = "0.4"
+num-traits = "0.2"
+serialport = { version = "4", default-features = false }
+signal-hook = "0.3"
+
+[build-dependencies]
+mavlink-bindgen = { version = "0.21", features = ["mav2-message-extensions"] }
+
+[features]
+default = ["dialect-ardupilotmega"]
+# Features the generated dialect code is gated on (ardupilotmega and the
+# dialects it includes, plus our indi.xml).
+dialect-ardupilotmega = ["dialect-common", "dialect-uAvionix", "dialect-icarous", "dialect-loweheiser", "dialect-cubepilot", "dialect-csAirLink", "dialect-indi"]
+dialect-common = ["dialect-standard"]
+dialect-standard = ["dialect-minimal"]
+dialect-minimal = []
+dialect-uAvionix = []
+dialect-icarous = []
+dialect-loweheiser = []
+dialect-cubepilot = []
+dialect-csAirLink = []
+dialect-indi = ["dialect-minimal"]
+
+[lints.rust]
+# Optional derives in the generated dialect that this crate does not enable.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("serde", "arbitrary", "ts-rs"))'] }

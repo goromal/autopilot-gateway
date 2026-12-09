@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/gateway-core", "crates/gateway"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+rust-version = "1.95"
+
+[workspace.dependencies]
+# msrs pins cu29 and statig exactly; the service pins them too so the
+# workspace cannot resolve newer cu29 sub-crates (see msrs's notes).
+msrs-core = { git = "https://github.com/goromal/msrs", rev = "ff4bea35768c1cf245163099aaf8316d8b8484ba" }
+msrs-transport = { git = "https://github.com/goromal/msrs", rev = "ff4bea35768c1cf245163099aaf8316d8b8484ba" }
+cu29 = "=1.0.0-rc2"
+statig = "=0.4.1"
+bincode = { package = "cu-bincode", version = "=2.0.2", features = ["derive", "alloc"], default-features = false }
+serde = { version = "1", features = ["derive"] }
+crossbeam-channel = "0.5"
+cu-bincode-derive = "=2.0.2"

@@ -1,0 +1,8 @@
+# Request the command lease (I3). Reserved client ids carry higher priority.
+string client_id
+---
+bool granted
+uint64 lease_id
+uint8 priority
+string holder_client_id
+string reason

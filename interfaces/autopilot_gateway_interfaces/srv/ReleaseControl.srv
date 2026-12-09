@@ -1,0 +1,5 @@
+# Release the command lease (I4).
+uint64 lease_id
+---
+bool released
+string reason
